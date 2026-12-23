@@ -1,0 +1,130 @@
+// QA Bug Tracker — Prisma schema
+//
+// Default datasource is SQLite so the demo runs with zero configuration.
+// To run on PostgreSQL instead:
+//   1. Change `provider` below to "postgresql".
+//   2. Set DATABASE_URL to a PostgreSQL connection string (see .env.example
+//      and docker-compose.yml).
+//   3. Run `npx prisma db push && npm run db:seed`.
+// The models only use portable types, so no other schema change is needed.
+// Note: SQLite has no native enum type, so status/severity/priority/role are
+// stored as strings and validated in the application layer (src/lib).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  // ADMIN | QA | DEVELOPER
+  role         String   @default("QA")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  reportedBugs   Bug[]           @relation("BugReporter")
+  assignedBugs   Bug[]           @relation("BugAssignee")
+  comments       Comment[]
+  executions     TestExecution[]
+  authoredCases  TestCase[]      @relation("TestCaseAuthor")
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  key         String   @unique // short code, e.g. "SHOP"
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bugs      Bug[]
+  testCases TestCase[]
+}
+
+model Bug {
+  id                String   @id @default(cuid())
+  title             String
+  description       String
+  stepsToReproduce  String   @default("")
+  expectedBehaviour String   @default("")
+  actualBehaviour   String   @default("")
+  // CRITICAL | MAJOR | MINOR | TRIVIAL
+  severity          String   @default("MAJOR")
+  // P1 | P2 | P3 | P4
+  priority          String   @default("P2")
+  // NEW | TRIAGED | IN_PROGRESS | FIXED | VERIFIED | CLOSED | REOPENED
+  status            String   @default("NEW")
+  environment       String   @default("")
+  projectId         String
+  reporterId        String
+  assigneeId        String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reporter  User     @relation("BugReporter", fields: [reporterId], references: [id])
+  assignee  User?    @relation("BugAssignee", fields: [assigneeId], references: [id])
+  comments  Comment[]
+  linkedExecutions TestExecution[]
+
+  @@index([projectId, status])
+  @@index([assigneeId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  body      String
+  bugId     String
+  authorId  String
+  createdAt DateTime @default(now())
+
+  bug    Bug  @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id])
+}
+
+model TestCase {
+  id             String   @id @default(cuid())
+  code           String   @unique // human-readable ID, e.g. "TC-001"
+  title          String
+  preconditions  String   @default("")
+  steps          String   @default("")
+  expectedResult String   @default("")
+  // P1 | P2 | P3 | P4
+  priority       String   @default("P2")
+  // ACTIVE | DRAFT | DEPRECATED
+  status         String   @default("ACTIVE")
+  projectId      String
+  authorId       String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author     User            @relation("TestCaseAuthor", fields: [authorId], references: [id])
+  executions TestExecution[]
+
+  @@index([projectId, status])
+}
+
+model TestExecution {
+  id           String   @id @default(cuid())
+  // PASS | FAIL | BLOCKED
+  result       String
+  notes        String   @default("")
+  testCaseId   String
+  executedById String
+  linkedBugId  String?
+  createdAt    DateTime @default(now())
+
+  testCase   TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  executedBy User     @relation(fields: [executedById], references: [id])
+  linkedBug  Bug?     @relation(fields: [linkedBugId], references: [id], onDelete: SetNull)
+
+  @@index([testCaseId, createdAt])
+}

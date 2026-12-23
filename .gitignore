@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# environment variables (never commit real secrets)
+.env
+.env*.local
+
+# local databases
+*.db
+*.db-journal
+prisma/*.db
+
+# test / coverage output
+coverage/
+
+# misc
+.DS_Store
+*.log
+next-env.d.ts
+
+# TypeScript incremental build info
+*.tsbuildinfo
