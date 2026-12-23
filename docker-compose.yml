@@ -1,0 +1,18 @@
+# Optional PostgreSQL for running the app on Postgres instead of SQLite.
+# See the "PostgreSQL" section in README.md for the provider switch steps.
+# These credentials are for local development only.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: qa-bug-tracker-db
+    environment:
+      POSTGRES_USER: qa_tracker
+      POSTGRES_PASSWORD: qa_tracker
+      POSTGRES_DB: qa_tracker
+    ports:
+      - "5432:5432"
+    volumes:
+      - qa_tracker_data:/var/lib/postgresql/data
+
+volumes:
+  qa_tracker_data:
